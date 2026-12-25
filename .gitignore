@@ -10,3 +10,4 @@
 *.mid
 *.chart
 *.sng
+/dist/

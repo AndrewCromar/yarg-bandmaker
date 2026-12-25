@@ -2,20 +2,80 @@
 //! writes the charts. It's a Node.js program and always runs on its own.
 
 use crate::chart::{Chart, Vocals};
-use crate::{Difficulty, Part};
+use crate::programs::{Stop, download, fingerprint_of, own_folder, quiet, unpack};
+use crate::{Difficulty, Part, sound};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
-use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::fs::{self, File, TryLockError};
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// Autochart 0.3.2. Its model list, with fingerprints, comes with it.
 const COMMIT: &str = "ced7d2aa2e259afe7066792d9693fb4859a5e28e";
-const RUNTIME: &str = "onnxruntime-node@1.27.0";
-/// Oldest Node.js that can load the engine.
-const NODE: u32 = 22;
+
+/// Something that has to be there to run the engine.
+struct Tool {
+    url: &'static str,
+    size: u64,
+    sha256: &'static str,
+}
+
+/// ONNX Runtime 1.27.0, which runs the models, for every system in one.
+const RUNTIME: [Tool; 2] = [
+    Tool {
+        url: "https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-1.27.0.tgz",
+        size: 100_893_124,
+        sha256: "c3779c01c59832f8c03e2c392ac3af10bf08579f1822e8b1c63cc451edb302a2",
+    },
+    Tool {
+        url: "https://registry.npmjs.org/onnxruntime-common/-/onnxruntime-common-1.27.0.tgz",
+        size: 66_082,
+        sha256: "37faaa5883b7f317b0f357ae8b2f4f8c8d97d177638be12cbcdf8239d75bbd7b",
+    },
+];
+
+/// This system's name in the runtime's folders, and its Node.js.
+fn system() -> Result<(&'static str, Tool)> {
+    Ok(match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("linux", "x86_64") => (
+            "linux/x64",
+            Tool {
+                url: "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.gz",
+                size: 58_536_341,
+                sha256: "dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937",
+            },
+        ),
+        ("linux", "aarch64") => (
+            "linux/arm64",
+            Tool {
+                url: "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.gz",
+                size: 58_151_492,
+                sha256: "b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8",
+            },
+        ),
+        ("macos", "aarch64") => (
+            "darwin/arm64",
+            Tool {
+                url: "https://nodejs.org/dist/v24.24.0/node-v24.24.0-darwin-arm64.tar.gz",
+                size: 53_188_409,
+                sha256: "a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14",
+            },
+        ),
+        ("windows", "x86_64") => (
+            "win32/x64",
+            Tool {
+                url: "https://nodejs.org/dist/v24.24.0/win-x64/node.exe",
+                size: 91_081_032,
+                sha256: "48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e",
+            },
+        ),
+        ("macos", _) => bail!("the engine needs a Mac with an Apple chip"),
+        _ => bail!("the engine doesn't run on this kind of computer"),
+    })
+}
+
+const NODE: &str = if cfg!(windows) { "node.exe" } else { "node" };
 
 /// Models every part needs, then each part's own.
 const SHARED: [&str; 3] = ["melsplit-1", "mel-80-1", "md-beat-1"];
@@ -39,7 +99,6 @@ fn generator(part: Part) -> String {
 pub enum Progress {
     /// Getting something, with bytes so far and in all.
     Downloading {
-        name: String,
         done: u64,
         total: u64,
     },
@@ -59,41 +118,119 @@ pub struct Engine {
 impl Engine {
     /// The usual place for the engine and its models.
     pub fn home() -> Result<PathBuf> {
-        Ok(dirs::data_local_dir().context("there's no folder for app data")?.join("yarg-bandmaker"))
+        own_folder().context("there's no home folder to keep the engine in")
     }
 
     /// The engine at `home`, if it has all it needs for these parts.
     pub fn find(home: &Path, parts: &[Part]) -> Option<Engine> {
         let engine = Engine { home: home.to_path_buf() };
-        let runtime = home.join("engine/node_modules/onnxruntime-node/package.json").is_file();
-        let ready = runtime && engine.needed(parts).ok()?.iter().all(|file| file.is_here());
+        let ready = engine.has_programs() && engine.needed(parts).ok()?.iter().all(|file| file.is_here());
         ready.then_some(engine)
     }
 
     /// Download whatever these parts still need.
-    pub fn install(home: &Path, parts: &[Part], tell: &mut dyn FnMut(Progress)) -> Result<Engine> {
-        check_node()?;
+    pub fn install(home: &Path, parts: &[Part], stop: &Stop, tell: &mut dyn FnMut(Progress)) -> Result<Engine> {
         fs::create_dir_all(home).with_context(|| format!("creating {}", home.display()))?;
+        let lock = File::create(home.join("installing.lock"))?;
+        if let Err(TryLockError::WouldBlock) = lock.try_lock() {
+            bail!("Bandmaker is already downloading this in another window");
+        }
         let engine = Engine { home: home.to_path_buf() };
-        if !home.join("engine/node_modules/onnxruntime-node/package.json").is_file() {
-            tell(Progress::Installing);
-            install_program(home)?;
+        tell(Progress::Installing);
+        if !engine.has_programs() {
+            engine.get_programs(stop, tell)?;
         }
         let missing: Vec<ModelFile> = engine.needed(parts)?.into_iter().filter(|f| !f.is_here()).collect();
         let total = missing.iter().map(|f| f.size).sum();
         let mut done = 0;
         for file in missing {
-            file.download(&mut |here| {
-                tell(Progress::Downloading { name: file.name.clone(), done: done + here, total })
-            })?;
+            download(&file.url, &file.path, &file.sha256, stop, &mut |here| {
+                tell(Progress::Downloading { done: done + here, total });
+            })
+            .with_context(|| format!("getting {}", file.name))?;
             done += file.size;
         }
         Engine::find(home, parts).context("the engine isn't complete after installing it")
     }
 
-    /// Where the engine is, with room for big temporary files.
-    pub(crate) fn folder(&self) -> &Path {
-        &self.home
+    fn node(&self) -> PathBuf {
+        self.home.join("engine/bin").join(NODE)
+    }
+
+    /// Is everything but the models there, and the version we want?
+    fn has_programs(&self) -> bool {
+        fs::read_to_string(self.home.join("engine/version")).is_ok_and(|v| v == COMMIT) && self.node().is_file()
+    }
+
+    /// Get the engine's own program and what runs it.
+    fn get_programs(&self, stop: &Stop, tell: &mut dyn FnMut(Progress)) -> Result<()> {
+        let (system, node) = system()?;
+        let downloads = self.home.join("downloads");
+        let total = node.size + RUNTIME.iter().map(|t| t.size).sum::<u64>();
+        let mut done = 0;
+        let mut files = Vec::new();
+        for tool in [&node].into_iter().chain(&RUNTIME) {
+            let file = downloads.join(tool.url.rsplit('/').next().unwrap());
+            if !fingerprint_of(&file).is_ok_and(|f| f == tool.sha256) {
+                download(tool.url, &file, tool.sha256, stop, &mut |here| {
+                    tell(Progress::Downloading { done: done + here, total });
+                })?;
+            }
+            done += tool.size;
+            files.push(file);
+        }
+        tell(Progress::Installing);
+        let temp = tempfile::Builder::new().prefix("installing-").tempdir_in(&self.home)?;
+        let archive = temp.path().join("engine.tar.gz");
+        // Named by its contents, so this can only ever be that version.
+        let url = format!("https://codeload.github.com/dvar0/autochart/tar.gz/{COMMIT}");
+        let mut child = crate::programs::curl().arg("--output").arg(&archive).arg(url).spawn()?;
+        ensure!(stop.wait(&mut child, || {})?.success(), "couldn't download the engine");
+        unpack(&archive, temp.path(), &[], stop)?;
+        let folder = temp.path().join(format!("autochart-{COMMIT}"));
+        // The original describes the whole app, with packages that aren't here.
+        fs::write(folder.join("package.json"), r#"{ "private": true, "type": "module" }"#)?;
+
+        let bin = folder.join("bin");
+        fs::create_dir_all(&bin)?;
+        if cfg!(windows) {
+            fs::copy(&files[0], bin.join(NODE))?;
+        } else {
+            let inside = format!("{}/bin/node", files[0].file_name().unwrap().to_string_lossy().replace(".tar.gz", ""));
+            unpack(&files[0], temp.path(), std::slice::from_ref(&inside), stop)?;
+            fs::rename(temp.path().join(inside), bin.join(NODE))?;
+        }
+        let modules = folder.join("node_modules");
+        fs::create_dir_all(&modules)?;
+        for (name, file, only) in [
+            ("onnxruntime-node", &files[1], vec![format!("package/bin/napi-v6/{system}")]),
+            ("onnxruntime-common", &files[2], vec![]),
+        ] {
+            let mut only = only;
+            only.extend(["package/dist", "package/package.json"].map(String::from));
+            unpack(file, temp.path(), &only, stop)?;
+            fs::rename(temp.path().join("package"), modules.join(name))?;
+        }
+        fs::write(folder.join("version"), COMMIT)?;
+        let to = self.home.join("engine");
+        if to.exists() {
+            fs::remove_dir_all(&to)?;
+        }
+        fs::rename(folder, to)?;
+        let _ = fs::remove_dir_all(downloads);
+        Ok(())
+    }
+
+    /// A folder for one song's temporary files, which can take a few hundred MB.
+    pub(crate) fn work_folder(&self) -> Result<tempfile::TempDir> {
+        // Left behind if the computer went off half-way through a song.
+        for old in fs::read_dir(&self.home)?.flatten() {
+            let age = old.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+            if old.file_name().to_string_lossy().starts_with("working-") && age.is_some_and(|a| a.as_secs() > 86_400) {
+                let _ = fs::remove_dir_all(old.path());
+            }
+        }
+        Ok(tempfile::Builder::new().prefix("working-").tempdir_in(&self.home)?)
     }
 
     fn read(&self, file: &str) -> Result<Value> {
@@ -128,9 +265,9 @@ impl Engine {
     }
 
     /// Get ready to chart one song. `work` is a folder for the engine's own files.
-    pub fn open<'a>(&'a self, audio: &'a Path, work: &'a Path) -> Result<Session<'a>> {
+    pub fn open<'a>(&'a self, audio: &'a Path, work: &'a Path, stop: &'a Stop) -> Result<Session<'a>> {
         let manifest = self.read("manifest.json")?;
-        Ok(Session { engine: self, audio, work, sha256: fingerprint(audio)?, manifest })
+        Ok(Session { engine: self, audio, work, stop, sha256: fingerprint_of(audio)?, manifest })
     }
 }
 
@@ -139,6 +276,7 @@ pub struct Session<'a> {
     engine: &'a Engine,
     audio: &'a Path,
     work: &'a Path,
+    stop: &'a Stop,
     sha256: String,
     manifest: Value,
 }
@@ -191,7 +329,9 @@ impl Session<'_> {
         let job_file = folder.join("job.json");
         fs::write(&job_file, serde_json::to_vec_pretty(&job)?)?;
         let log = File::create(folder.join("log.txt"))?;
-        let mut child = quiet("node")
+        let mut node = quiet(self.engine.node());
+        sound::answer(&mut node)?;
+        let mut child = node
             .arg(self.engine.home.join("engine/engine/bin/autochart-engine.cjs"))
             .args(["generate", "--job"])
             .arg(&job_file)
@@ -199,17 +339,16 @@ impl Session<'_> {
             .stdout(Stdio::piped())
             .stderr(log)
             .spawn()
-            .context("couldn't start Node.js")?;
-        let mut last = String::new();
-        for line in BufReader::new(child.stdout.take().unwrap()).lines().map_while(Result::ok) {
-            if let Ok(event) = serde_json::from_str::<Value>(&line)
-                && event["type"] == "log"
-                && let Some(message) = event["message"].as_str()
-            {
-                last = message.to_string();
-            }
-        }
-        let status = child.wait()?;
+            .context("couldn't start the engine")?;
+        // It talks all the while, so somebody has to listen.
+        let out = BufReader::new(child.stdout.take().unwrap());
+        let listener = std::thread::spawn(move || {
+            let events = out.lines().map_while(Result::ok).filter_map(|l| serde_json::from_str::<Value>(&l).ok());
+            let messages = events.filter(|e| e["type"] == "log" || e["type"] == "error");
+            messages.filter_map(|e| e["message"].as_str().map(String::from)).last().unwrap_or_default()
+        });
+        let status = self.stop.wait(&mut child, || {})?;
+        let last = listener.join().unwrap_or_default();
         let result: Option<Value> =
             fs::read(folder.join("result.json")).ok().and_then(|r| serde_json::from_slice(&r).ok());
         match result {
@@ -233,95 +372,6 @@ impl ModelFile {
     fn is_here(&self) -> bool {
         fs::metadata(&self.path).is_ok_and(|m| m.len() == self.size)
     }
-
-    /// Carries on where an earlier try stopped.
-    fn download(&self, tell: &mut dyn FnMut(u64)) -> Result<()> {
-        fs::create_dir_all(self.path.parent().unwrap())?;
-        let part = PathBuf::from(format!("{}.part", self.path.display()));
-        let mut child = curl().args(["--continue-at", "-", "--output"]).arg(&part).arg(&self.url).spawn()?;
-        let status = loop {
-            if let Some(status) = child.try_wait()? {
-                break status;
-            }
-            tell(fs::metadata(&part).map_or(0, |m| m.len()));
-            std::thread::sleep(std::time::Duration::from_millis(250));
-        };
-        ensure!(status.success(), "downloading {} didn't work; try again to carry on", self.name);
-        if fingerprint(&part)? != self.sha256 {
-            let _ = fs::remove_file(&part);
-            bail!("{} arrived damaged; try again", self.name);
-        }
-        fs::rename(part, &self.path)?;
-        Ok(())
-    }
-}
-
-/// Put the engine's program, but not its models, in `home`.
-fn install_program(home: &Path) -> Result<()> {
-    let temp = tempfile::Builder::new().prefix("installing-").tempdir_in(home)?;
-    let archive = temp.path().join("engine.tar.gz");
-    let url = format!("https://codeload.github.com/dvar0/autochart/tar.gz/{COMMIT}");
-    let got = curl().arg("--output").arg(&archive).arg(url).status().context("couldn't start curl")?;
-    ensure!(got.success(), "couldn't download the engine");
-    let unpacked = quiet("tar").arg("-xzf").arg(&archive).arg("-C").arg(temp.path()).status()?;
-    ensure!(unpacked.success(), "couldn't unpack the engine");
-    let folder = temp.path().join(format!("autochart-{COMMIT}"));
-    // Only what's needed to run it, instead of the whole app's packages.
-    fs::write(folder.join("package.json"), r#"{ "private": true, "type": "module" }"#)?;
-    let _ = fs::remove_file(folder.join("package-lock.json"));
-    let npm = if cfg!(windows) { "npm.cmd" } else { "npm" };
-    let out = quiet(npm)
-        // Its install script only fetches support for CUDA, which isn't used.
-        .args(["install", "--ignore-scripts", "--no-audit", "--no-fund", "--save-exact", RUNTIME])
-        .current_dir(&folder)
-        .stdin(Stdio::null())
-        .output()
-        .context("couldn't start npm, which comes with Node.js")?;
-    ensure!(out.status.success(), "npm: {}", String::from_utf8_lossy(&out.stderr).trim());
-    let to = home.join("engine");
-    if to.exists() {
-        fs::remove_dir_all(&to)?;
-    }
-    fs::rename(folder, to)?;
-    Ok(())
-}
-
-fn check_node() -> Result<()> {
-    let get = format!("Bandmaker needs Node.js {NODE} or newer: https://nodejs.org");
-    let out = quiet("node").arg("--version").output().map_err(|_| anyhow!(get.clone()))?;
-    let version = String::from_utf8_lossy(&out.stdout);
-    let major = version.trim().trim_start_matches('v').split('.').next().and_then(|v| v.parse::<u32>().ok());
-    ensure!(major.is_some_and(|m| m >= NODE), get);
-    Ok(())
-}
-
-fn curl() -> Command {
-    let mut curl = quiet("curl");
-    curl.args(["--fail", "--silent", "--show-error", "--location", "--proto", "=https"]);
-    curl.args(["--connect-timeout", "20", "--retry", "5"]).stdin(Stdio::null());
-    curl
-}
-
-/// A command that doesn't flash up a console on Windows.
-fn quiet(program: &str) -> Command {
-    #[allow(unused_mut)]
-    let mut command = Command::new(program);
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
-    command
-}
-
-fn fingerprint(path: &Path) -> Result<String> {
-    let mut file = File::open(path).with_context(|| format!("reading {}", path.display()))?;
-    let mut hash = Sha256::new();
-    let mut block = vec![0; 1 << 20];
-    loop {
-        match file.read(&mut block)? {
-            0 => break,
-            n => hash.write_all(&block[..n])?,
-        }
-    }
-    Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
 #[cfg(test)]

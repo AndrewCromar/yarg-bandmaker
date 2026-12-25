@@ -3,14 +3,26 @@
 //! The charts are written by [Autochart](https://github.com/dvar0/autochart)'s
 //! engine, which [`Engine::install`] downloads and which runs as a program of
 //! its own. This crate drives it and builds the song folder from what it makes.
+//!
+//! A program that makes songs must call [`stand_in`] first thing.
 
 mod chart;
 mod engine;
+mod existing;
+pub mod game;
 mod midi;
+mod programs;
+mod shelf;
 mod song;
+mod sound;
+pub mod update;
 
 pub use engine::{Engine, Progress};
-pub use song::{Made, Source, make_song};
+pub use existing::{Existing, backup_folder, existing_song, songs_in};
+pub use programs::Stop;
+pub use shelf::Shelf;
+pub use song::{Made, Settings, Source, make_song};
+pub use sound::stand_in;
 
 /// A part someone in the band plays.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

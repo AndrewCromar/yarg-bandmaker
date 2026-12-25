@@ -1,0 +1,18 @@
+[package]
+name = "bandmaker-cli"
+description = "Command line for Bandmaker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "bandmaker"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+bandmaker = { path = "../bandmaker" }
+clap = { version = "4", features = ["derive"] }
+stepmaker.workspace = true
+tempfile.workspace = true

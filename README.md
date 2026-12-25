@@ -1,39 +1,112 @@
 # Bandmaker
 
-Turns songs into full band charts for [YARG](https://github.com/YARC-Official/YARG): drums, guitar, bass and
-vocals with words, from easy to expert.
+Turn audio files, or links to songs and playlists, into full band songs for
+[YARG](https://github.com/YARC-Official/YARG).
 
-> **Early version.** It works from the command line only, and has only been tried on Linux.
+Give it a song and it writes drums, guitar, bass and vocals with words, from easy to expert.
 
-## Using it
+- **Every instrument has its own sound**, so yours goes quiet when you miss.
+- **Pro drums** tell toms from cymbals. Four-lane works too.
+- **Star power, fills, hammer-ons and taps** are all in there.
+- **Practice sections** like verse and chorus are named.
 
-You need [Node.js](https://nodejs.org) 22 or newer and [ffmpeg](https://ffmpeg.org). A graphics card makes it much
-faster.
+> This is a test version. It has mostly been tried on Linux.
 
-```sh
-cargo install --git https://github.com/AndrewCromar/yarg-bandmaker
+## Get it
+
+Download the newest version from [Releases](https://github.com/AndrewCromar/yarg-bandmaker/releases):
+
+| System | File | To install |
+|---|---|---|
+| Windows | `windows-setup.exe` | Open it |
+| Mac with an Apple chip | `mac.dmg` | Open it and drag Bandmaker to Applications |
+| Linux | `linux.tar.gz` | Unpack it and run `./install.sh` |
+
+Bandmaker is then in your start menu or Applications, and offers new versions when
+they come out. It asks GitHub for them each time it opens.
+
+The first time, press **Download**. That gets the engine that listens to songs: about
+2.5 GB, once. A graphics card makes it much faster, but it works without one.
+
+To remove it, use **Installed apps** in Windows, drag it to the Trash on a Mac, or run
+`~/.local/lib/yarg-bandmaker/install.sh --uninstall` on Linux. Your songs stay.
+
+The programs aren't signed. If Windows warns you, choose **More info**, then
+**Run anyway**. On a Mac, try to open it once, then allow it under
+**System Settings > Privacy & Security**.
+
+## Use
+
+1. Check the output folder at the top. **Autodetect** looks up YARG's songs folder. If
+   YARG has none yet, add the one Bandmaker shows in YARG under **Settings > Songs**.
+2. Drop in songs or folders, or paste a link. Each song takes a few minutes.
+3. Restart YARG.
+
+### From a link
+
+- A playlist link adds every song in it. A link to one song in a playlist adds only that song.
+- This uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), which the first download includes
+  if you don't have it.
+- Songs the mix already has are found by their link or name and aren't downloaded again,
+  unless you choose to replace them.
+- Sites sometimes refuse a download for no clear reason, so each song gets up to 10 tries.
+- Live streams and anything over an hour are skipped.
+- Only use links to music you have permission to download.
+
+MP3, OGG, FLAC, WAV and M4A work as they are. Opus and WMA need
+[ffmpeg](https://ffmpeg.org/download.html) installed. Songs made by
+[Stepmaker](https://github.com/AndrewCromar/stepmania-stepmaker) can be dropped in too.
+
+### More settings
+
+**Advanced** lets you pick the instruments, change a song's title and artist, and move
+all of its notes if they're early or late. If *every* song is off by the same amount, use
+the calibration in YARG's settings instead.
+
+**Update mix…** makes the songs of earlier versions again. Songs whose notes were edited, or that
+somebody else made, are only replaced if you pick them yourself. The old version is always kept as
+a backup: **Open backups** is in the same window.
+
+## Command line
+
+The download also has `bandmaker`, which does the same without a window:
+
+```bash
 bandmaker setup
-bandmaker make "Artist - Title.mp3" --output "YARG Songs"
+bandmaker make ~/Music/road-trip/*.mp3 -o "YARG Songs/Road Trip"
 ```
 
-`setup` downloads about 1.8 GB once. Songs can be sound files, links (a whole playlist works too), or folders made by
-[Stepmaker](https://github.com/AndrewCromar/stepmania-stepmaker). Then add the output folder in YARG's settings and
-scan for songs.
+Run `bandmaker --help` for all the options.
 
-Pick instruments with `--parts drums,guitar`.
+## Limits
 
-## What it makes
+- The notes are written by a computer, so expect some odd ones. A good human charter still beats it.
+- Easy can be busier than you'd expect from an official song.
+- Keys, harmonies and pro guitar aren't made.
 
-Each song gets a folder with the charts, the cover, and a separate sound file for every instrument, so the game can
-silence yours when you miss. The charts are written by a computer, so expect some odd notes.
+## Sharing songs
 
-Only use music you have the right to use, and don't share songs you make from music that isn't yours to share.
+Finished songs contain a copy of the music. Only share ones whose music you have
+permission to share. This repo ignores music and charts for that reason.
+
+## Building
+
+With [Rust](https://rustup.rs) installed:
+
+```bash
+cargo run --release -p bandmaker-app
+cargo test --release --workspace
+```
 
 ## Credits
 
-**Built with [Autochart](https://github.com/dvar0/autochart)**, whose engine and models listen to the song and write
-the charts. `setup` downloads them, and they have their own licenses: the program is AGPL-3.0, and the models are for
-**non-commercial use only** (see its
-[model license](https://github.com/dvar0/autochart/blob/main/LICENSE-MODELS.md)). Neither is included here.
+**Built with [Autochart](https://github.com/dvar0/autochart)**, whose engine and models listen to
+the song and write the notes. Bandmaker downloads them, and they have their own licenses: the program is
+AGPL-3.0, and the models are for **non-commercial use only** (see its
+[model license](https://github.com/dvar0/autochart/blob/main/LICENSE-MODELS.md)). Neither is part of this repo.
 
-Bandmaker's own code is under the [MIT license](LICENSE). It's a fan project and isn't part of YARG or Autochart.
+An unofficial fan project, not affiliated with YARG or Autochart. Built with Claude Code.
+
+## License
+
+Bandmaker's own code is under the [MIT license](LICENSE).
