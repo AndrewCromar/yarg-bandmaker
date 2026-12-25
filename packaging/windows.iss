@@ -32,6 +32,11 @@ Source: "dist\yarg-bandmaker-windows\*"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\Bandmaker"; Filename: "{app}\yarg-bandmaker.exe"
 Name: "{autodesktop}\Bandmaker"; Filename: "{app}\yarg-bandmaker.exe"; Tasks: desktopicon
 
+[UninstallDelete]
+; The engine is big and easy to get again. Backups and settings stay.
+Type: filesandordirs; Name: "{localappdata}\yarg-bandmaker\engine"
+Type: filesandordirs; Name: "{localappdata}\yarg-bandmaker\models"
+
 [Run]
 ; Also runs after a silent install, which is how the app updates itself.
 Filename: "{app}\yarg-bandmaker.exe"; Description: "{cm:LaunchProgram,Bandmaker}"; Flags: nowait postinstall

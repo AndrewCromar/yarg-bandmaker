@@ -30,6 +30,7 @@ The first time, press **Download**. That gets the engine that listens to songs: 
 
 To remove it, use **Installed apps** in Windows, drag it to the Trash on a Mac, or run
 `~/.local/lib/yarg-bandmaker/install.sh --uninstall` on Linux. Your songs stay.
+On a Mac, also delete `~/Library/Application Support/yarg-bandmaker` to get the space back.
 
 The programs aren't signed. If Windows warns you, choose **More info**, then
 **Run anyway**. On a Mac, try to open it once, then allow it under

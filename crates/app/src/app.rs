@@ -405,7 +405,8 @@ impl App {
                             self.queue.make_all(&pack);
                         }
                     } else if !entries.is_empty() {
-                        ui.label("All done. Restart YARG to see new songs");
+                        let new = self.queue.entries.iter().any(|e| e.state == State::Done);
+                        ui.label(if new { "All done. Restart YARG to see new songs" } else { "All done" });
                     }
                     // Offered while other songs are still coming in, too.
                     let old = self.queue.replaceable();
@@ -1117,6 +1118,7 @@ mod tests {
 
         let mut harness = start();
         shot(&mut harness, "replace");
+        assert!(harness.query_by_label("All done").is_some(), "nothing new was made");
         harness.get_by_label("Replace 2 existing songs").click();
         harness.run_steps(2);
         wait(&mut harness, idle);
