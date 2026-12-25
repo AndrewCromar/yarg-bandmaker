@@ -296,8 +296,10 @@ impl Session<'_> {
 
     /// The song with only this part playing, once something has been charted.
     pub fn stem(&self, part: Part) -> PathBuf {
-        let song = format!("cache/stems/stems_mel_stems/audio_{}", self.sha256);
-        self.work.join(song).join(format!("{}.wav", part.name()))
+        // The engine keeps this name short on Windows, where paths can't be long.
+        let mut song = format!("audio_{}", self.sha256);
+        song.truncate(if cfg!(windows) { 32 } else { 96 });
+        self.work.join("cache/stems/stems_mel_stems").join(song).join(format!("{}.wav", part.name()))
     }
 
     fn run(&self, part: Part, difficulty: Difficulty, seed: u32) -> Result<PathBuf> {
