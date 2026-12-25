@@ -1,0 +1,12 @@
+/target/
+
+# Never commit music or generated songs: most can't be redistributed.
+*.mp3
+*.ogg
+*.opus
+*.flac
+*.wav
+*.m4a
+*.mid
+*.chart
+*.sng
