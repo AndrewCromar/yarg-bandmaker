@@ -91,6 +91,11 @@ impl Engine {
         Engine::find(home, parts).context("the engine isn't complete after installing it")
     }
 
+    /// Where the engine is, with room for big temporary files.
+    pub(crate) fn folder(&self) -> &Path {
+        &self.home
+    }
+
     fn read(&self, file: &str) -> Result<Value> {
         let path = self.home.join("engine/engine").join(file);
         let text = fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;

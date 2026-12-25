@@ -8,7 +8,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const STAR_POWER: u8 = 116;
 const SOLO: u8 = 103;
-const TAP: u8 = 104;
 const PHRASE: u8 = 105;
 const ROLL: u8 = 126;
 const DOUBLE_ROLL: u8 = 127;
@@ -75,12 +74,13 @@ struct Out {
     name: &'static str,
     /// Key and start to length and velocity.
     notes: BTreeMap<(u8, u32), (u32, u8)>,
-    texts: Vec<(u32, u8, Vec<u8>)>,
+    /// Words and other events that aren't notes.
+    others: Vec<(u32, Vec<u8>)>,
 }
 
 impl Out {
     fn new(name: &'static str) -> Out {
-        Out { name, notes: BTreeMap::new(), texts: Vec::new() }
+        Out { name, notes: BTreeMap::new(), others: Vec::new() }
     }
 
     fn note(&mut self, key: u8, (tick, length): Range, velocity: u8) {
@@ -93,14 +93,23 @@ impl Out {
     }
 
     fn text(&mut self, tick: u32, kind: u8, text: &str) {
-        self.texts.push((tick, kind, text.as_bytes().to_vec()));
+        self.others.push((tick, meta(kind, text.as_bytes())));
+    }
+
+    /// Make what's played at this moment a tap note, on one difficulty.
+    fn tap(&mut self, tick: u32, difficulty: Difficulty) {
+        let number = 3 - Difficulty::ALL.iter().position(|d| *d == difficulty).unwrap() as u8;
+        for (tick, on) in [(tick, 1), (tick + 1, 0)] {
+            // Phase Shift's marks: who they're for, the difficulty, tap notes, and on or off.
+            self.others.push((tick, vec![0xF0, 8, b'P', b'S', 0, 0, number, 4, on, 0xF7]));
+        }
     }
 
     fn finish(self) -> Vec<u8> {
         // Tick, then: words, ends of notes, starts of notes.
         let mut events: Vec<(u32, u8, Vec<u8>)> = Vec::new();
-        for (tick, kind, text) in self.texts {
-            events.push((tick, 0, meta(kind, &text)));
+        for (tick, bytes) in self.others {
+            events.push((tick, 0, bytes));
         }
         let notes: Vec<_> = self.notes.into_iter().collect();
         for (i, &((key, tick), (length, velocity))) in notes.iter().enumerate() {
@@ -206,9 +215,8 @@ fn frets(out: &mut Out, played: &[(Difficulty, &Track)], resolution: u32) {
                 let key = if *fret == 7 { base - 1 } else { base + *fret as u8 };
                 out.note(key, (*tick, *length), NORMAL);
             }
-            if strum.tap && *difficulty == played[0].0 {
-                // There's one mark for all difficulties.
-                out.note(TAP, (*tick, 1), NORMAL);
+            if strum.tap {
+                out.tap(*tick, *difficulty);
             }
             out.note(base + if natural != strum.forced { 5 } else { 6 }, (*tick, 1), NORMAL);
             before = Some((*tick, now));
@@ -380,6 +388,20 @@ mod tests {
         let marks: Vec<_> = notes.iter().filter(|n| n.1 > 100).map(|n| (n.0, n.1)).collect();
         assert_eq!(marks, [(0, 102), (48, 101), (96, 102), (960, 101)]);
         assert!(notes.contains(&(960, 98, NORMAL, 192)));
+    }
+
+    #[test]
+    fn a_tap_note_is_for_one_difficulty() {
+        let tapped = Track { notes: vec![(192, 0, 0), (192, 6, 0)], ..Default::default() };
+        let plain = Track { notes: vec![(192, 0, 0)], ..Default::default() };
+        let mut band = band();
+        band.parts = vec![(Part::Guitar, Difficulty::Hard, tapped), (Part::Guitar, Difficulty::Easy, plain)];
+        let bytes = write(&band);
+        let marks: Vec<Vec<u8>> = Smf::parse(&bytes).unwrap().tracks[2]
+            .iter()
+            .filter_map(|e| if let TrackEventKind::SysEx(data) = e.kind { Some(data.to_vec()) } else { None })
+            .collect();
+        assert_eq!(marks, [b"PS\0\0\x02\x04\x01\xF7", b"PS\0\0\x02\x04\x00\xF7"]);
     }
 
     #[test]

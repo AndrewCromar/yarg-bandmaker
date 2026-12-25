@@ -57,7 +57,7 @@ pub fn make_song(
     let audio = Audio::open(&source.audio)?.resampled(RATE);
     ensure!(audio.seconds() >= 15.0, "the song is shorter than 15 seconds");
 
-    let work = tempfile::Builder::new().prefix("bandmaker-").tempdir()?;
+    let work = tempfile::Builder::new().prefix("working-").tempdir_in(engine.folder())?;
     let input = fs::canonicalize(&source.audio)?;
     let session = engine.open(&input, work.path())?;
     let seed = stepmaker::seed_for(&source.tags.title) >> 1;
