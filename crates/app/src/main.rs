@@ -26,5 +26,16 @@ fn main() -> eframe::Result {
     }
     // Songs can also be given on the command line, or with "Open with".
     let songs = std::env::args_os().skip(1).map(Into::into).collect();
-    eframe::run_native("yarg-bandmaker", options, Box::new(|cc| Ok(Box::new(app::App::new(cc, songs)))))
+    let result = eframe::run_native("yarg-bandmaker", options, Box::new(|cc| Ok(Box::new(app::App::new(cc, songs)))));
+    if let Err(why) = &result {
+        // Without this it would seem like nothing happened at all.
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title("Bandmaker")
+            .set_description(format!(
+                "Bandmaker couldn't open its window. Installing the newest driver for your graphics card usually fixes this.\n\n{why}"
+            ))
+            .show();
+    }
+    result
 }
