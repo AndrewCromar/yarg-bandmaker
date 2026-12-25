@@ -17,7 +17,11 @@ linux)
   tar -C dist -czf "dist/$name.tar.gz" "$name"
   ;;
 windows)
-  cp target/release/{yarg-bandmaker,bandmaker}.exe "dist/$name/"
+  # Microsoft's C++ files, which the engine needs and not every Windows has.
+  redist=$(ls -d "/c/Program Files/Microsoft Visual Studio"/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT | tail -1)
+  mkdir -p target/release/runtime
+  cp "$redist"/{msvcp140,msvcp140_1,msvcp140_atomic_wait,vcruntime140,vcruntime140_1}.dll target/release/runtime/
+  cp -r target/release/{yarg-bandmaker.exe,bandmaker.exe,runtime} "dist/$name/"
   (cd dist && 7z a -bso0 "$name.zip" "$name")
   # Without this, Git's shell mistakes the options for file names.
   MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" /Q "/DVersion=$version" packaging/windows.iss

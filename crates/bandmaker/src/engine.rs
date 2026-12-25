@@ -221,8 +221,24 @@ impl Engine {
         Ok(())
     }
 
+    /// The runtime needs Microsoft's C++ files, which not every Windows has.
+    /// Ours come with the program, and work from the folder they're used in.
+    fn add_system_files(&self, from: &Path) -> Result<()> {
+        let to = self.home.join("engine/node_modules/onnxruntime-node/bin/napi-v6/win32/x64");
+        for file in fs::read_dir(from).into_iter().flatten().flatten() {
+            let copy = to.join(file.file_name());
+            if !copy.exists() {
+                fs::copy(file.path(), copy).context("couldn't add Microsoft's C++ files to the engine")?;
+            }
+        }
+        Ok(())
+    }
+
     /// A folder for one song's temporary files, which can take a few hundred MB.
     pub(crate) fn work_folder(&self) -> Result<tempfile::TempDir> {
+        if cfg!(windows) {
+            self.add_system_files(&std::env::current_exe()?.with_file_name("runtime"))?;
+        }
         // Left behind if the computer went off half-way through a song.
         for old in fs::read_dir(&self.home)?.flatten() {
             let age = old.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());

@@ -10,7 +10,8 @@ Give it a song and it writes drums, guitar, bass and vocals with words, from eas
 - **Star power, fills, hammer-ons and taps** are all in there.
 - **Practice sections** like verse and chorus are named.
 
-> This is a test version. It has mostly been tried on Linux.
+> So far it has mostly been used on Linux. If something goes wrong on Windows or Mac, please
+> [report it](https://github.com/AndrewCromar/yarg-bandmaker/issues).
 
 ## Get it
 

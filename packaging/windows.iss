@@ -26,7 +26,7 @@ RestartApplications=no
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
-Source: "dist\yarg-bandmaker-windows\*"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist\yarg-bandmaker-windows\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{autoprograms}\Bandmaker"; Filename: "{app}\yarg-bandmaker.exe"
