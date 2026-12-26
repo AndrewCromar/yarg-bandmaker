@@ -1,5 +1,5 @@
 [package]
-name = "bandmaker-app"
+name = "chartmaker-app"
 description = "Drop in songs, get full band charts for YARG"
 version.workspace = true
 edition.workspace = true
@@ -7,12 +7,12 @@ license.workspace = true
 repository.workspace = true
 
 [[bin]]
-name = "yarg-bandmaker"
+name = "yarg-chartmaker"
 path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
-bandmaker = { path = "../bandmaker" }
+chartmaker = { path = "../chartmaker" }
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "persistence", "wayland", "x11"] }
 # Not used directly: eframe leaves copy and paste out unless this asks for it.
 egui-winit = { version = "0.38", default-features = false, features = ["clipboard"] }

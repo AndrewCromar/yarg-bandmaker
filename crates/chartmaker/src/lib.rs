@@ -19,7 +19,7 @@ pub mod update;
 
 pub use engine::{Engine, Progress};
 pub use existing::{Existing, backup_folder, existing_song, songs_in};
-pub use programs::Stop;
+pub use programs::{Stop, carry_over};
 pub use shelf::Shelf;
 pub use song::{Made, Settings, Source, make_song};
 pub use sound::stand_in;

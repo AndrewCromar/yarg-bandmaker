@@ -1,6 +1,6 @@
 //! Telling people about new versions, and installing them.
 
-use bandmaker::update::{self, Newer};
+use chartmaker::update::{self, Newer};
 use eframe::egui::{self, Align, Button, Layout, ViewportCommand};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};

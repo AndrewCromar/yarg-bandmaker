@@ -455,47 +455,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
-name = "bandmaker"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "midly",
- "semver",
- "serde_json",
- "sha2",
- "stepmaker",
- "tempfile",
-]
-
-[[package]]
-name = "bandmaker-app"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "bandmaker",
- "eframe",
- "egui-winit",
- "egui_kittest",
- "image",
- "rfd",
- "stepmaker",
- "tempfile",
- "winit",
- "winresource",
-]
-
-[[package]]
-name = "bandmaker-cli"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "bandmaker",
- "clap",
- "stepmaker",
- "tempfile",
-]
-
-[[package]]
 name = "bit-set"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -684,6 +643,47 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ced0551234e87afee12411d535648dd89d2e7f34c78b753395567aff3d447ff"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "chartmaker"
+version = "1.0.1"
+dependencies = [
+ "anyhow",
+ "midly",
+ "semver",
+ "serde_json",
+ "sha2",
+ "stepmaker",
+ "tempfile",
+]
+
+[[package]]
+name = "chartmaker-app"
+version = "1.0.1"
+dependencies = [
+ "anyhow",
+ "chartmaker",
+ "eframe",
+ "egui-winit",
+ "egui_kittest",
+ "image",
+ "rfd",
+ "stepmaker",
+ "tempfile",
+ "winit",
+ "winresource",
+]
+
+[[package]]
+name = "chartmaker-cli"
+version = "1.0.1"
+dependencies = [
+ "anyhow",
+ "chartmaker",
+ "clap",
+ "stepmaker",
+ "tempfile",
 ]
 
 [[package]]

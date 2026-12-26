@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, bail};
-use bandmaker::{Engine, Part, Progress, Settings, Source, Stop, existing_song, make_song, songs_in};
+use chartmaker::{Engine, Part, Progress, Settings, Source, Stop, existing_song, make_song, songs_in};
 use clap::{Parser, Subcommand};
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use stepmaker::Downloader;
 /// Turn songs into full band charts for YARG. Built with Autochart
 /// (https://github.com/dvar0/autochart), for non-commercial use only.
 #[derive(Parser)]
-#[command(name = "bandmaker", version)]
+#[command(name = "chartmaker", version)]
 struct Args {
     #[command(subcommand)]
     command: Do,
@@ -31,7 +31,7 @@ enum Do {
         output: PathBuf,
         #[arg(long, value_delimiter = ',', value_parser = part, default_value = "drums,guitar,bass,vocals")]
         parts: Vec<Part>,
-        /// Make songs again that Bandmaker made before.
+        /// Make songs again that Chartmaker made before.
         #[arg(long)]
         replace: bool,
     },
@@ -44,7 +44,8 @@ fn part(name: &str) -> Result<Part, String> {
 }
 
 fn main() -> Result<()> {
-    bandmaker::stand_in();
+    chartmaker::stand_in();
+    chartmaker::carry_over();
     match Args::parse().command {
         Do::Setup { parts } => {
             Engine::install(&Engine::home()?, &parts, &Stop::default(), &mut show)?;
@@ -64,7 +65,7 @@ fn main() -> Result<()> {
 }
 
 fn make(songs: &[String], output: &Path, settings: &Settings, replace: bool) -> Result<()> {
-    let engine = Engine::find(&Engine::home()?, &settings.parts).context("run `bandmaker setup` first")?;
+    let engine = Engine::find(&Engine::home()?, &settings.parts).context("run `chartmaker setup` first")?;
     let downloads = tempfile::tempdir()?;
     let mut failed = 0;
     for song in songs {
@@ -93,7 +94,7 @@ fn make(songs: &[String], output: &Path, settings: &Settings, replace: bool) -> 
 fn make_one(engine: &Engine, source: &Source, output: &Path, settings: &Settings, replace: bool) -> Result<()> {
     let folder = output.join(stepmaker::folder_name(&source.tags));
     match existing_song(&folder) {
-        Some(kind) if !kind.is_replaceable() => bail!("it's there already, and its notes aren't Bandmaker's"),
+        Some(kind) if !kind.is_replaceable() => bail!("it's there already, and its notes aren't Chartmaker's"),
         Some(_) if !replace => {
             say("  already there, skipped (use --replace to make it again)");
             return Ok(());

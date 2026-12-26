@@ -1,5 +1,5 @@
 //! Sound for the engine. It asks a program called ffmpeg for samples, which
-//! most people don't have, so Bandmaker answers in its place. That also makes
+//! most people don't have, so Chartmaker answers in its place. That also makes
 //! sure the notes are timed to exactly the sound that ends up in the song.
 
 use anyhow::{Context, Result, bail};
@@ -8,11 +8,11 @@ use std::io::{BufWriter, Read, Write};
 use std::path::Path;
 use stepmaker::Audio;
 
-const ASKED: &str = "BANDMAKER_READS_SOUND";
+const ASKED: &str = "CHARTMAKER_READS_SOUND";
 
 /// Let the engine started by this command use us for reading sound.
 pub(crate) fn answer(command: &mut std::process::Command) -> Result<()> {
-    let program = std::env::current_exe().context("can't tell where Bandmaker is")?;
+    let program = std::env::current_exe().context("can't tell where Chartmaker is")?;
     command.env("AUTOCHART_FFMPEG_PATH", program).env(ASKED, "1");
     Ok(())
 }

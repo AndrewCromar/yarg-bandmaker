@@ -24,13 +24,13 @@ with wave.open(sys.argv[1], "wb") as out:
     out.setparams((1, 2, rate, 0, "NONE", ""))
     out.writeframes(array.array("h", (int(max(-1, min(1, s)) * 32000) for s in sound)).tobytes())
 PYTHON
-target/release/bandmaker setup --parts drums
-target/release/bandmaker make "$work/Test - Beat.wav" --output "$work/songs" --parts drums
+target/release/chartmaker setup --parts drums
+target/release/chartmaker make "$work/Test - Beat.wav" --output "$work/songs" --parts drums
 for file in notes.mid song.ini song.ogg drums.ogg; do test -s "$work/songs/Test - Beat/$file"; done
-target/release/bandmaker list "$work/songs" | grep -q "Test - Beat (Current)"
+target/release/chartmaker list "$work/songs" | grep -q "Test - Beat (Current)"
 if [ -n "${LOCALAPPDATA:-}" ]; then
   # Test machines have Microsoft's C++ files already, so see whose get used.
-  (cd "$(cygpath "$LOCALAPPDATA")/yarg-bandmaker/engine" && bin/node.exe -e '
+  (cd "$(cygpath "$LOCALAPPDATA")/yarg-chartmaker/engine" && bin/node.exe -e '
     require("onnxruntime-node");
     const used = process.report.getReport().sharedObjects.filter((f) => /msvcp140|vcruntime140/i.test(f));
     console.log(used.join("\n"));

@@ -1,7 +1,7 @@
 //! The list of songs and the threads that work through it.
 
 use anyhow::{Context, Result};
-use bandmaker::{
+use chartmaker::{
     Difficulty, Engine, Existing, Part, Progress, Settings, Shelf, Source, Stop, backup_folder, existing_song,
     make_song,
 };
@@ -93,7 +93,7 @@ impl Entry {
 
 /// Does the actual work. Tests bring their own.
 type Maker =
-    dyn Fn(&Source, &Path, &Settings, &Stop, &mut dyn FnMut(Progress)) -> Result<bandmaker::Made> + Send + Sync;
+    dyn Fn(&Source, &Path, &Settings, &Stop, &mut dyn FnMut(Progress)) -> Result<chartmaker::Made> + Send + Sync;
 
 fn with_engine(
     source: &Source,
@@ -101,7 +101,7 @@ fn with_engine(
     settings: &Settings,
     stop: &Stop,
     tell: &mut dyn FnMut(Progress),
-) -> Result<bandmaker::Made> {
+) -> Result<chartmaker::Made> {
     let engine = Engine::find(&Engine::home()?, &settings.parts).context("the engine isn't installed")?;
     make_song(&engine, source, folder, settings, stop, tell)
 }
@@ -265,14 +265,14 @@ impl Queue {
                 tell(Progress::Listening);
                 // One broken file must not take the whole queue down with it.
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(job, &*maker, &mut tell)))
-                    .unwrap_or_else(|_| Err(anyhow::anyhow!("something went wrong inside Bandmaker")));
+                    .unwrap_or_else(|_| Err(anyhow::anyhow!("something went wrong inside Chartmaker")));
                 let _ = news.send(Event::Finished(id, stop, result.map_err(|e| format!("{e:#}"))));
                 nudge();
             }
         });
         let (errands, inbox) = channel::<Errand>();
         let (news, nudge) = (report.clone(), wake.clone());
-        let downloads = tempfile::Builder::new().prefix("bandmaker-").tempdir().ok();
+        let downloads = tempfile::Builder::new().prefix("chartmaker-").tempdir().ok();
         let folder = downloads.as_ref().map(|d| d.path().to_path_buf());
         std::thread::spawn(move || {
             download_all(&inbox, folder.as_deref(), |event| {
@@ -643,7 +643,7 @@ fn describe(progress: &Progress, parts: &[Part]) -> (String, f32) {
 pub fn backups() -> Option<PathBuf> {
     // Tests mustn't leave anything among the user's own backups.
     if cfg!(test) {
-        return Some(std::env::temp_dir().join(format!("bandmaker-test-backups-{}", std::process::id())));
+        return Some(std::env::temp_dir().join(format!("chartmaker-test-backups-{}", std::process::id())));
     }
     backup_folder()
 }
@@ -721,7 +721,7 @@ pub mod tests {
     use stepmaker::Audio;
 
     pub fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("bandmaker-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("chartmaker-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -740,7 +740,7 @@ pub mod tests {
         settings: &Settings,
         stop: &Stop,
         tell: &mut dyn FnMut(Progress),
-    ) -> Result<bandmaker::Made> {
+    ) -> Result<chartmaker::Made> {
         let title = source.tags.title.as_str();
         anyhow::ensure!(title != "Broken", "that isn't music");
         if title == "Endless" {
@@ -766,8 +766,8 @@ pub mod tests {
         std::fs::rename(folder.join("new.ogg"), folder.join("song.ogg"))?;
         let link = source.tags.link.as_ref().map_or("null".into(), |l| format!("{l:?}"));
         let marker = format!(r#"{{"version": "{}", "link": {link}, "nudge_ms": {}}}"#, VERSION, settings.nudge_ms);
-        std::fs::write(folder.join("bandmaker.json"), marker)?;
-        Ok(bandmaker::Made { folder: folder.into(), seconds: 1.0, notes, failed })
+        std::fs::write(folder.join("chartmaker.json"), marker)?;
+        Ok(chartmaker::Made { folder: folder.into(), seconds: 1.0, notes, failed })
     }
 
     pub const VERSION: &str = env!("CARGO_PKG_VERSION");

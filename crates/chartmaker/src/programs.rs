@@ -119,6 +119,22 @@ pub(crate) fn fingerprint_of(path: &Path) -> Result<String> {
     Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// This was called Bandmaker at first. Bring along what that version kept:
+/// the engine, which is a big download, the backups and the app's settings.
+pub fn carry_over() {
+    let settings = if cfg!(windows) { std::env::var_os("APPDATA").map(PathBuf::from) } else { None };
+    let folders = own_folder().into_iter().chain(settings.map(|s| s.join(NAME)));
+    folders.for_each(|new| move_in(&new.with_file_name("yarg-bandmaker"), &new));
+}
+
+fn move_in(old: &Path, new: &Path) {
+    if old.is_dir() && !new.exists() {
+        let _ = fs::rename(old, new);
+    }
+}
+
+const NAME: &str = "yarg-chartmaker";
+
 /// Where the engine, backups and the like live.
 pub(crate) fn own_folder() -> Option<PathBuf> {
     let from = |name| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
@@ -130,12 +146,28 @@ pub(crate) fn own_folder() -> Option<PathBuf> {
     } else {
         from("XDG_DATA_HOME").or_else(|| home.map(|h| h.join(".local/share")))
     };
-    data.map(|d| d.join("yarg-bandmaker"))
+    data.map(|d| d.join(NAME))
 }
 
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn brings_the_old_folder_along_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let (old, new) = (dir.path().join("old"), dir.path().join("new"));
+        move_in(&old, &new);
+        assert!(!new.exists());
+        fs::create_dir(&old).unwrap();
+        fs::write(old.join("engine"), "big").unwrap();
+        move_in(&old, &new);
+        assert!(new.join("engine").exists() && !old.exists());
+        // Never over what's already there.
+        fs::create_dir(&old).unwrap();
+        move_in(&old, &new);
+        assert!(new.join("engine").exists() && old.exists());
+    }
 
     #[test]
     fn stopping_ends_the_program() {

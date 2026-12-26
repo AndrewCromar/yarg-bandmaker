@@ -133,7 +133,7 @@ impl Engine {
         fs::create_dir_all(home).with_context(|| format!("creating {}", home.display()))?;
         let lock = File::create(home.join("installing.lock"))?;
         if let Err(TryLockError::WouldBlock) = lock.try_lock() {
-            bail!("Bandmaker is already downloading this in another window");
+            bail!("Chartmaker is already downloading this in another window");
         }
         let engine = Engine { home: home.to_path_buf() };
         tell(Progress::Installing);

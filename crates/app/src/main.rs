@@ -5,12 +5,13 @@ mod news;
 mod queue;
 
 fn main() -> eframe::Result {
-    bandmaker::stand_in();
+    chartmaker::stand_in();
+    chartmaker::carry_over();
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon.png")).unwrap_or_default();
     let viewport = eframe::egui::ViewportBuilder::default()
-        .with_title("Bandmaker")
+        .with_title("Chartmaker")
         .with_icon(icon)
-        .with_app_id("yarg-bandmaker")
+        .with_app_id("yarg-chartmaker")
         .with_inner_size([860.0, 600.0])
         .with_min_inner_size([720.0, 480.0]);
     #[allow(unused_mut)]
@@ -26,14 +27,14 @@ fn main() -> eframe::Result {
     }
     // Songs can also be given on the command line, or with "Open with".
     let songs = std::env::args_os().skip(1).map(Into::into).collect();
-    let result = eframe::run_native("yarg-bandmaker", options, Box::new(|cc| Ok(Box::new(app::App::new(cc, songs)))));
+    let result = eframe::run_native("yarg-chartmaker", options, Box::new(|cc| Ok(Box::new(app::App::new(cc, songs)))));
     if let Err(why) = &result {
         // Without this it would seem like nothing happened at all.
         rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Error)
-            .set_title("Bandmaker")
+            .set_title("Chartmaker")
             .set_description(format!(
-                "Bandmaker couldn't open its window. Installing the newest driver for your graphics card usually fixes this.\n\n{why}"
+                "Chartmaker couldn't open its window. Installing the newest driver for your graphics card usually fixes this.\n\n{why}"
             ))
             .show();
     }

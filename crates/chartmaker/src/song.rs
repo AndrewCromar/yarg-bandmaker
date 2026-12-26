@@ -36,7 +36,7 @@ impl Default for Settings {
 }
 
 impl Source {
-    /// A sound file, or the folder of a finished song by Bandmaker or Stepmaker.
+    /// A sound file, or the folder of a finished song by Chartmaker or Stepmaker.
     pub fn open(path: &Path) -> Result<(Source, Settings)> {
         if !path.is_dir() {
             return Ok((Source { audio: vec![path.to_path_buf()], tags: Tags::read(path) }, Settings::default()));
@@ -139,7 +139,7 @@ pub fn make_song(
     tell(Progress::Writing);
     fs::create_dir_all(songs).with_context(|| format!("creating {}", songs.display()))?;
     // Finished next to where it goes, so there's never half a song.
-    let new = tempfile::Builder::new().prefix(".bandmaker-").tempdir_in(songs)?;
+    let new = tempfile::Builder::new().prefix(".chartmaker-").tempdir_in(songs)?;
     let notes = midi::write(&band);
     fs::write(new.path().join("notes.mid"), &notes)?;
     write_audio(&audio, &charted, |p| session.stem(p), new.path())?;
@@ -225,8 +225,8 @@ fn song_ini(tags: &Tags, seconds: f64, preview: f64, nudge_ms: f64, drums: bool)
     add("name", &line(&tags.title));
     add("artist", &line(artist));
     add("genre", &line(&tags.genre));
-    add("charter", "Bandmaker");
-    add("loading_phrase", "Charted by a computer with Bandmaker. Built with Autochart.");
+    add("charter", "Chartmaker");
+    add("loading_phrase", "Charted by a computer with Chartmaker. Built with Autochart.");
     add("song_length", &format!("{:.0}", seconds * 1000.0));
     add("preview_start_time", &format!("{:.0}", preview * 1000.0));
     // Later for a positive number.

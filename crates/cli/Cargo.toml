@@ -1,18 +1,18 @@
 [package]
-name = "bandmaker-cli"
-description = "Command line for Bandmaker"
+name = "chartmaker-cli"
+description = "Command line for Chartmaker"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [[bin]]
-name = "bandmaker"
+name = "chartmaker"
 path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
-bandmaker = { path = "../bandmaker" }
+chartmaker = { path = "../chartmaker" }
 clap = { version = "4", features = ["derive"] }
 stepmaker.workspace = true
 tempfile.workspace = true

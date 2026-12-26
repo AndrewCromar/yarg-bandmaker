@@ -1,5 +1,5 @@
 [package]
-name = "bandmaker"
+name = "chartmaker"
 description = "Turn songs into full band charts for YARG"
 version.workspace = true
 edition.workspace = true

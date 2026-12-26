@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const RELEASES: &str = "https://api.github.com/repos/AndrewCromar/yarg-bandmaker/releases?per_page=30";
+const RELEASES: &str = "https://api.github.com/repos/AndrewCromar/yarg-chartmaker/releases?per_page=30";
 
 /// A version newer than this one.
 #[derive(Clone, Debug, PartialEq)]
@@ -22,9 +22,9 @@ pub struct Newer {
 /// The file that installs the app on this system.
 fn package() -> &'static str {
     match std::env::consts::OS {
-        "windows" => "yarg-bandmaker-windows-setup.exe",
-        "macos" => "yarg-bandmaker-mac.dmg",
-        _ => "yarg-bandmaker-linux.tar.gz",
+        "windows" => "yarg-chartmaker-windows-setup.exe",
+        "macos" => "yarg-chartmaker-mac.dmg",
+        _ => "yarg-chartmaker-linux.tar.gz",
     }
 }
 
@@ -65,7 +65,7 @@ pub fn installed() -> Option<PathBuf> {
         let elsewhere = app.starts_with("/Volumes") || app.components().any(|c| c.as_os_str() == "AppTranslocation");
         (!elsewhere).then(|| app.to_path_buf())
     } else {
-        let ours = std::env::home_dir()?.join(".local/lib/yarg-bandmaker");
+        let ours = std::env::home_dir()?.join(".local/lib/yarg-chartmaker");
         (folder == ours).then_some(ours)
     }
 }
@@ -92,7 +92,7 @@ impl Newer {
         let open = if cfg!(target_os = "macos") {
             "sleep 1; exec open -n \"$0\""
         } else {
-            "sleep 1; exec \"$0/yarg-bandmaker\""
+            "sleep 1; exec \"$0/yarg-chartmaker\""
         };
         quiet("sh").args(["-c", open]).arg(place).stdin(Stdio::null()).spawn()?;
         Ok(())
@@ -109,12 +109,12 @@ pub fn apply(package: &Path, place: &Path) -> Result<()> {
         run(quiet("hdiutil")
             .args(["attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint"])
             .args([&disk, package]))?;
-        let result = replace_app(&disk.join("Bandmaker.app"), place);
+        let result = replace_app(&disk.join("Chartmaker.app"), place);
         let _ = run(quiet("hdiutil").args(["detach", "-quiet", "-force"]).arg(&disk));
         result
     } else if cfg!(target_os = "linux") {
         run(quiet("tar").arg("-xzf").arg(package).arg("-C").arg(dir.path()))?;
-        run(&mut quiet(dir.path().join("yarg-bandmaker-linux/install.sh")))
+        run(&mut quiet(dir.path().join("yarg-chartmaker-linux/install.sh")))
     } else {
         bail!("this system has its own installer")
     }
@@ -173,19 +173,19 @@ mod tests {
         assert_eq!(newest(&json!({"message": "rate limit"}), &Version::new(1, 0, 0), "app"), None);
     }
 
-    /// Set BANDMAKER_PACKAGE to a finished package to try installing it.
+    /// Set CHARTMAKER_PACKAGE to a finished package to try installing it.
     #[cfg(unix)]
     #[test]
     #[ignore = "needs a finished package"]
     fn installs_a_package() {
-        let package = std::env::var("BANDMAKER_PACKAGE").expect("BANDMAKER_PACKAGE isn't set");
+        let package = std::env::var("CHARTMAKER_PACKAGE").expect("CHARTMAKER_PACKAGE isn't set");
         let dir = tempfile::tempdir().unwrap();
-        let place = dir.path().join("Bandmaker.app");
+        let place = dir.path().join("Chartmaker.app");
         std::fs::create_dir(&place).unwrap();
         std::fs::write(place.join("old"), "").unwrap();
         apply(&std::path::absolute(package).unwrap(), &place).unwrap();
         if cfg!(target_os = "macos") {
-            assert!(place.join("Contents/MacOS/yarg-bandmaker").exists() && !place.join("old").exists());
+            assert!(place.join("Contents/MacOS/yarg-chartmaker").exists() && !place.join("old").exists());
             assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "something was left behind");
         }
     }

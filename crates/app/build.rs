@@ -5,8 +5,8 @@ fn main() {
     #[cfg(windows)]
     winresource::WindowsResource::new()
         .set_icon("../../assets/icon.ico")
-        .set("ProductName", "Bandmaker")
-        .set("FileDescription", "Bandmaker")
+        .set("ProductName", "Chartmaker")
+        .set("FileDescription", "Chartmaker")
         .compile()
         .expect("adding the icon");
 }

@@ -2,7 +2,7 @@
 
 use crate::news::News;
 use crate::queue::{Entry, Install, Queue, Setup, State, backups};
-use bandmaker::{Difficulty, Existing, Part, Settings, game, songs_in};
+use chartmaker::{Difficulty, Existing, Part, Settings, game, songs_in};
 use eframe::egui::{self, Align, Button, Color32, Layout, RichText, TextEdit, TextureHandle, vec2};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
@@ -330,7 +330,7 @@ impl App {
                         });
                     });
                     ui.label(
-                        "Bandmaker listens to songs with Autochart's engine. It's about 2.5 GB, and only needed once.",
+                        "Chartmaker listens to songs with Autochart's engine. It's about 2.5 GB, and only needed once.",
                     );
                     if let Setup::Failed(why) = setup {
                         ui.colored_label(RED, format!("That didn't work: {why}"));
@@ -573,7 +573,7 @@ impl App {
             for (count, why) in [
                 (update.current, "already up to date"),
                 (update.edited, "left alone, because the notes were edited by hand"),
-                (update.others, "left alone, because Bandmaker didn't make them"),
+                (update.others, "left alone, because Chartmaker didn't make them"),
             ] {
                 if count > 0 {
                     ui.weak(format!("{} {why}", songs(count)));
@@ -788,7 +788,7 @@ fn result(ui: &mut egui::Ui, entry: &Entry) {
         ui.label("This mix already has a song with this name, so it was left alone.");
         match existing {
             Existing::Edited => drop(ui.colored_label(AMBER, "Its notes were edited by hand.")),
-            Existing::NotOurs => drop(ui.colored_label(AMBER, "Its notes weren't made by Bandmaker.")),
+            Existing::NotOurs => drop(ui.colored_label(AMBER, "Its notes weren't made by Chartmaker.")),
             Existing::Current | Existing::Older => {}
         }
         ui.label("If you replace it, the old version is kept as a backup.");
@@ -879,7 +879,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.take_news(&ui.ctx().clone());
         let busy = self.queue.entries.iter().any(Entry::busy) || matches!(self.queue.setup, Setup::Running(_));
-        self.news.show(ui, busy, bandmaker::update::installed());
+        self.news.show(ui, busy, chartmaker::update::installed());
         self.setup_bar(ui);
         if self.advanced {
             self.everything(ui);
@@ -969,9 +969,9 @@ mod tests {
         harness.run_steps(3);
     }
 
-    /// Save what the window looks like when BANDMAKER_SHOTS names a folder.
+    /// Save what the window looks like when CHARTMAKER_SHOTS names a folder.
     fn shot(harness: &mut Harness<App>, name: &str) {
-        if let Some(dir) = std::env::var_os("BANDMAKER_SHOTS") {
+        if let Some(dir) = std::env::var_os("CHARTMAKER_SHOTS") {
             harness.render().unwrap().save(PathBuf::from(dir).join(name).with_extension("png")).unwrap();
         }
     }
@@ -1111,7 +1111,7 @@ mod tests {
         };
         drop(start());
         // Pretend one is from an earlier version, and another was edited.
-        let marker = pack.join("Some Band - One/bandmaker.json");
+        let marker = pack.join("Some Band - One/chartmaker.json");
         let older = std::fs::read_to_string(&marker).unwrap().replace(VERSION, "0.0.1");
         std::fs::write(&marker, &older).unwrap();
         std::fs::write(pack.join("Some Band - Three/notes.chart"), "mine").unwrap();
@@ -1163,7 +1163,7 @@ mod tests {
     #[test]
     fn offers_updates() {
         let mut harness = window(Path::new("/tmp/Songs/Updates"));
-        let newer = bandmaker::update::Newer {
+        let newer = chartmaker::update::Newer {
             version: "2.1.0".parse().unwrap(),
             page: "https://example.com".into(),
             url: String::new(),

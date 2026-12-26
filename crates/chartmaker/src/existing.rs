@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Notes we leave in each song folder.
-const MARKER: &str = "bandmaker.json";
+const MARKER: &str = "chartmaker.json";
+/// The same, from when this was called Bandmaker.
+const OLD_MARKER: &str = "bandmaker.json";
 
 /// What sort of song a folder holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,7 +79,8 @@ pub(crate) fn mark(folder: &Path, notes: &[u8], settings: &Settings, link: Optio
 }
 
 pub(crate) fn marker(folder: &Path) -> Option<Value> {
-    serde_json::from_slice(&fs::read(folder.join(MARKER)).ok()?).ok()
+    let text = fs::read(folder.join(MARKER)).or_else(|_| fs::read(folder.join(OLD_MARKER)));
+    serde_json::from_slice(&text.ok()?).ok()
 }
 
 /// The settings a song was made with.
@@ -109,7 +112,7 @@ mod tests {
         let put = |name: &str, text: &str| fs::write(song.join(name), text).unwrap();
         put("notes.mid", "notes");
         assert_eq!(existing_song(&song), Some(Existing::NotOurs));
-        put(MARKER, r#"{"version": "0.1.0", "link": null}"#);
+        put(OLD_MARKER, r#"{"version": "0.1.0", "link": null}"#);
         assert_eq!(existing_song(&song), Some(Existing::Older));
 
         let made = Settings { parts: vec![Part::Drums, Part::Vocals], nudge_ms: -15.0 };
